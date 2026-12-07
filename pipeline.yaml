@@ -1,0 +1,77 @@
+apiVersion: tekton.dev/v1beta1
+kind: Pipeline
+metadata:
+  name: cd-pipeline
+  namespace: oc-pipelines-oc-final
+spec:
+  workspaces:
+    - name: source
+    - name: dockerconfig
+  params:
+    - name: repo-url
+      type: string
+      default: https://github.com/programmermr2165-collab/Product-Service.git
+    - name: image-name
+      type: string
+      default: image-registry.openshift-image-registry.svc:5000/oc-pipelines-oc-final/product-service:latest
+  tasks:
+    - name: cleanup
+      taskRef:
+        name: cleanup
+      workspaces:
+        - workspace: source
+
+    - name: git-clone
+      taskRef:
+        name: git-clone
+        kind: ClusterTask
+      params:
+        - name: url
+          value: $(params.repo-url)
+      workspaces:
+        - workspace: source
+      runAfter:
+        - cleanup
+
+    - name: flake8
+      taskRef:
+        name: flake8
+      workspaces:
+        - workspace: source
+      runAfter:
+        - git-clone
+
+    - name: nose
+      taskRef:
+        name: nose
+      workspaces:
+        - workspace: source
+      runAfter:
+        - flake8
+
+    - name: buildah
+      taskRef:
+        name: buildah
+        kind: ClusterTask
+      params:
+        - name: IMAGE
+          value: $(params.image-name)
+      workspaces:
+        - workspace: source
+        - workspace: dockerconfig
+      runAfter:
+        - nose
+
+    - name: deploy
+      taskRef:
+        name: openshift-client
+        kind: ClusterTask
+      params:
+        - name: SCRIPT
+          value: |
+            oc apply -f k8s/deployment.yaml -n oc-pipelines-oc-final
+            oc rollout status deployment/product-service -n oc-pipelines-oc-final
+      workspaces:
+        - workspace: source
+      runAfter:
+        - buildah
