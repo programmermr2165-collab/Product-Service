@@ -1,0 +1,38 @@
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: cleanup
+spec:
+  description: Cleanup workspace
+  steps:
+    - name: cleanup
+      image: alpine:3.18
+      script: |
+        #!/bin/sh
+        echo "Cleaning up workspace..."
+        rm -rf ./*
+        echo "Cleanup complete"
+
+---
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: test
+spec:
+  description: Run tests with nose
+  steps:
+    # Python / Nose version - use this one
+    - name: test
+      image: python:3.9-slim
+      script: |
+        #!/bin/sh
+        pip install -r requirements.txt
+        nosetests -v
+
+    # OR JavaScript / Jest version - use this if you used JS
+    # - name: test
+    #   image: node:18
+    #   script: |
+    #     #!/bin/sh
+    #     npm install
+    #     npm test
